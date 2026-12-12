@@ -62,7 +62,7 @@ The archive database is local to the selected account output directory. Keep thi
 |---|---|---|
 | Windows | Tkinter desktop GUI | Primary desktop target |
 | Linux | Tkinter desktop GUI | Available when Python Tk support is installed |
-| Linux and Bash-compatible systems | Legacy `ig-cli.sh` | Retained command-line workflow |
+| Arch Linux and Arch-based distributions | `ig.sh` CLI | Native package installation with pacman |
 
 The Windows GUI is the primary interface for this project. The legacy Bash script is retained for users who prefer a terminal workflow. The CI workflow performs Python syntax checks on Windows and Ubuntu runners, but it does not replace interactive testing with a real Instagram account.
 

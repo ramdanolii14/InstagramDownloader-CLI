@@ -214,8 +214,8 @@ if [ ! -f "$CONFIG_FILE" ]; then
   echo "  ║   proses ini hanya terjadi sekali!   ║"
   echo "  ╚══════════════════════════════════════╝"
   echo -e "${NC}"
-  echo -e "${YELLOW}Halo! Sebelum mulai, kita perlu install beberapa dependencies.${NC}"
-  echo -e "${YELLOW}Tenang, ini cuma dilakukan SATU KALI aja. Selanjutnya langsung jalan.${NC}\n"
+  echo -e "${YELLOW}Halo! Dependencies sudah diperiksa otomatis oleh script.${NC}"
+  echo -e "${YELLOW}Sekarang kita siapkan autentikasi Instagram untuk pertama kali.${NC}\n"
   read -p "$(echo -e ${BOLD}"Siap? Tekan Enter untuk mulai setup..."${NC})"
 
   echo -e "\n${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
@@ -294,7 +294,7 @@ if [ -f "$COOKIES_FILE" ]; then
   chmod 600 "$COOKIES_FILE" 2>/dev/null || true
 fi
 
-${cookieMissing}
+if [ ! -f "$COOKIES_FILE" ]; then
   echo -e "${RED}❌ cookies.txt tidak ditemukan!${NC}"
   echo -e "${YELLOW}Hapus file .igdownload_config lalu jalankan script lagi untuk setup ulang.${NC}"
   exit 1
