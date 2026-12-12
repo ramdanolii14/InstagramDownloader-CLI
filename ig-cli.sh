@@ -79,6 +79,130 @@ cek_command() {
   command -v "$1" &>/dev/null
 }
 
+# Detect the current Linux distribution without assuming that every system
+# has pacman. Arch-family systems use native packages to avoid modifying the
+# externally-managed system Python environment.
+detect_distribution() {
+  DISTRO_ID="unknown"
+  DISTRO_ID_LIKE=""
+
+  if [ -r /etc/os-release ]; then
+    . /etc/os-release
+    DISTRO_ID="${ID,,}"
+    DISTRO_ID_LIKE="${ID_LIKE,,}"
+  fi
+}
+
+is_arch_family() {
+  [[ " $DISTRO_ID $DISTRO_ID_LIKE " =~ (^|[[:space:]])arch([[:space:]]|$) ]]
+}
+
+run_with_privileges() {
+  if [ "$EUID" -eq 0 ]; then
+    "$@"
+  elif cek_command sudo; then
+    sudo "$@"
+  else
+    echo -e "${RED}❌ sudo tidak ditemukan. Jalankan perintah berikut sebagai root:${NC}"
+    printf '   %q' "$@"
+    echo
+    return 1
+  fi
+}
+
+install_arch_dependencies() {
+  local missing=()
+
+  cek_command gallery-dl || missing+=(gallery-dl)
+  cek_command yt-dlp || missing+=(yt-dlp)
+
+  if [ "${#missing[@]}" -eq 0 ]; then
+    echo -e "${GREEN}✅ gallery-dl dan yt-dlp sudah tersedia (Arch Linux).${NC}"
+    return 0
+  fi
+
+  if ! cek_command pacman; then
+    echo -e "${RED}❌ pacman tidak ditemukan pada sistem Arch-based ini.${NC}"
+    return 1
+  fi
+
+  echo -e "${YELLOW}📦 Menginstal dependensi dari repository resmi Arch Linux...${NC}"
+  echo -e "${CYAN}Perintah pacman -Syu juga menyelaraskan sistem agar tidak terjadi partial upgrade.${NC}"
+
+  # Arch Linux does not support partial upgrades. Keep the operation interactive
+  # so the user can review and approve package changes.
+  run_with_privileges pacman -Syu --needed "${missing[@]}" || {
+    echo -e "${RED}❌ Instalasi dependensi gagal. Periksa koneksi dan konfigurasi pacman.${NC}"
+    return 1
+  }
+
+  export PATH="$HOME/.local/bin:$PATH"
+}
+
+install_pipx_dependencies() {
+  if ! cek_command pipx; then
+    echo -e "${YELLOW}📦 pipx belum tersedia. Menginstal pipx dari package manager...${NC}"
+
+    case "$DISTRO_ID" in
+      debian|ubuntu|linuxmint|pop|elementary)
+        run_with_privileges apt-get update &&
+          run_with_privileges apt-get install -y pipx python3-venv || return 1
+        ;;
+      fedora|rhel|centos)
+        run_with_privileges dnf install -y pipx || return 1
+        ;;
+      opensuse*|sles)
+        run_with_privileges zypper --non-interactive install python3-pipx || return 1
+        ;;
+      alpine)
+        run_with_privileges apk add pipx || return 1
+        ;;
+      *)
+        echo -e "${RED}❌ pipx belum tersedia dan package manager distro tidak dikenali.${NC}"
+        echo "   Instal pipx melalui package manager distro kamu, lalu jalankan ulang ./ig.sh."
+        return 1
+        ;;
+    esac
+  fi
+
+  export PATH="$HOME/.local/bin:$PATH"
+
+  if ! cek_command gallery-dl; then
+    echo -e "${YELLOW}📦 Menginstal gallery-dl melalui pipx...${NC}"
+    pipx install gallery-dl || return 1
+  fi
+
+  if ! cek_command yt-dlp; then
+    echo -e "${YELLOW}📦 Menginstal yt-dlp melalui pipx...${NC}"
+    pipx install yt-dlp || return 1
+  fi
+
+  # Make yt-dlp's Python module available to gallery-dl when integration is used.
+  pipx inject gallery-dl yt-dlp >/dev/null 2>&1 || true
+}
+
+ensure_dependencies() {
+  detect_distribution
+
+  if is_arch_family; then
+    install_arch_dependencies || return 1
+  else
+    install_pipx_dependencies || return 1
+  fi
+
+  export PATH="$HOME/.local/bin:$PATH"
+
+  if ! cek_command gallery-dl || ! cek_command yt-dlp; then
+    echo -e "${RED}❌ Dependensi belum lengkap: gallery-dl dan yt-dlp wajib tersedia.${NC}"
+    return 1
+  fi
+}
+
+# Check dependencies on every launch, including when setup has already been completed.
+if ! ensure_dependencies; then
+  exit 1
+fi
+
 # ═══════════════════════════════════════════
 # SETUP PERTAMA KALI
 # ═══════════════════════════════════════════
@@ -95,32 +219,11 @@ if [ ! -f "$CONFIG_FILE" ]; then
   read -p "$(echo -e ${BOLD}"Siap? Tekan Enter untuk mulai setup..."${NC})"
 
   echo -e "\n${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-  echo -e "${BOLD}📦 CEK & INSTALL DEPENDENCIES${NC}"
-  echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
-
-  if ! cek_command pipx; then
-    echo -e "${YELLOW}⏳ menginstall pipx...${NC}"
-    sudo pacman -S --noconfirm python-pipx 2>/dev/null || pip install pipx --break-system-packages 2>/dev/null
-    pipx ensurepath
-    export PATH="$HOME/.local/bin:$PATH"
-  fi
-  echo -e "${GREEN}✅ pipx OK${NC}"
-
-  if ! cek_command gallery-dl; then
-    echo -e "${YELLOW}⏳ menginstall gallery-dl...${NC}"
-    pipx install gallery-dl
-    export PATH="$HOME/.local/bin:$PATH"
-  fi
+  echo -e "${BOLD}📦 DEPENDENCIES SIAP DIGUNAKAN${NC}"
   echo -e "${GREEN}✅ gallery-dl OK${NC}"
-
-  if ! cek_command yt-dlp; then
-    echo -e "${YELLOW}⏳ menginstall yt-dlp (untuk download video)...${NC}"
-    pipx install yt-dlp
-    pipx inject gallery-dl yt-dlp 2>/dev/null || true
-  fi
   echo -e "${GREEN}✅ yt-dlp OK${NC}"
+  echo -e "\n${GREEN}✔ semua dependencies tersedia! Lanjut ke setup cookies.${NC}\n"
 
-  echo -e "\n${GREEN}✔ semua dependencies berhasil diinstall!${NC}\n"
   echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 
   echo -e "\n${BOLD}🍪 SETUP COOKIES INSTAGRAM${NC}"
@@ -164,6 +267,7 @@ COOKEOF
     exit 1
   fi
 
+  chmod 600 "$COOKIES_FILE" 2>/dev/null || true
   echo -e "\n${YELLOW}⏳ memvalidasi cookies...${NC}"
   VALIDATE=$(gallery-dl --cookies "$COOKIES_FILE" --get-urls "https://www.instagram.com/instagram/" 2>&1 | head -3)
   if echo "$VALIDATE" | grep -qiE "login|checkpoint|error|403"; then
@@ -175,6 +279,7 @@ COOKEOF
 
   echo "SETUP_DONE=1" > "$CONFIG_FILE"
   echo "COOKIES_FILE=$COOKIES_FILE" >> "$CONFIG_FILE"
+  chmod 600 "$CONFIG_FILE" 2>/dev/null || true
 
   echo -e "\n${GREEN}${BOLD}✔ Setup selesai! Selanjutnya script langsung jalan tanpa setup lagi.${NC}"
   echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
@@ -185,7 +290,11 @@ fi
 source "$CONFIG_FILE"
 export PATH="$HOME/.local/bin:$PATH"
 
-if [ ! -f "$COOKIES_FILE" ]; then
+if [ -f "$COOKIES_FILE" ]; then
+  chmod 600 "$COOKIES_FILE" 2>/dev/null || true
+fi
+
+${cookieMissing}
   echo -e "${RED}❌ cookies.txt tidak ditemukan!${NC}"
   echo -e "${YELLOW}Hapus file .igdownload_config lalu jalankan script lagi untuk setup ulang.${NC}"
   exit 1

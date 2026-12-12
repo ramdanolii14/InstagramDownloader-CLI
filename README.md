@@ -139,16 +139,27 @@ python3 app.py
 
 Some Linux distributions package Tkinter separately. Install the distribution's Python Tk package if the `tkinter` module is unavailable. The desktop interface uses the same application code as the Windows version.
 
-### Legacy Bash CLI
+### Arch Linux and other Linux distributions (CLI)
 
-The original Bash workflow remains available through `ig-cli.sh`. From the repository directory, run:
+The recommended terminal entry point is `ig.sh`. On Arch Linux and Arch-based distributions, it checks for `gallery-dl` and `yt-dlp` and installs missing packages from the distribution repositories using `pacman`. It does not use system-wide `pip` or `--break-system-packages`.
+
+Clone the repository and run the script directly:
 
 ```bash
-chmod +x ig-cli.sh
+git clone https://github.com/ramdanolii14/InstagramDownloader-CLI.git
+cd InstagramDownloader-CLI
+./ig.sh
+```
+
+The first run asks you to configure an Instagram cookie file or session information. Later runs reuse the local configuration and check that the downloader dependencies are still available. When packages are missing on Arch Linux, the installer runs an interactive `pacman -Syu --needed` command so you can review system and package updates before approving them.
+
+The existing `ig-cli.sh` remains available as the underlying CLI implementation:
+
+```bash
 ./ig-cli.sh
 ```
 
-The script performs its initial dependency setup when its local configuration file does not exist. It asks for an Instagram cookie file or session information and stores its setup configuration locally. The Bash workflow is separate from the Tkinter application and has its own setup and runtime behavior.
+On non-Arch Linux distributions, the launcher uses `pipx` for downloader tools and installs `pipx` through the detected distribution package manager when necessary. This avoids installing Python packages into the system-managed Python environment.
 
 ## Using the Application
 
