@@ -64,7 +64,7 @@ The archive database is local to the selected account output directory. Keep thi
 | Linux | Tkinter desktop GUI | Available when Python Tk support is installed |
 | Arch Linux and Arch-based distributions | `ig.sh` CLI | Native package installation with pacman |
 
-The Windows GUI is the primary interface for this project. The legacy Bash script is retained for users who prefer a terminal workflow. The CI workflow performs Python syntax checks on Windows and Ubuntu runners, but it does not replace interactive testing with a real Instagram account.
+The Windows GUI is the primary interface for this project. The legacy Bash script is retained for users who prefer a terminal workflow. The CI workflow validates Bash script syntax on Ubuntu and runs Python syntax checks on Windows and Ubuntu. These checks do not replace interactive testing with a real Instagram account.
 
 ## Requirements
 
@@ -271,7 +271,7 @@ Protect the destination directory as well as the cookie file. Download logs and 
 
 The desktop application source is in `app.py`. Runtime dependencies are listed in `requirements.txt`. The Windows setup and launch scripts are `install_windows.bat` and `run_windows.bat`. The legacy shell implementation is maintained in `ig-cli.sh`.
 
-The GitHub Actions workflow in `.github/workflows/desktop-checks.yml` runs Python syntax checks on Windows and Ubuntu with Python 3.10 and 3.12. These checks compile the application source. They do not validate Instagram authentication, network behavior, GUI rendering, or real media downloads.
+The GitHub Actions workflow in `.github/workflows/desktop-checks.yml` validates the Bash scripts with `bash -n` on Ubuntu and runs Python syntax checks on Windows and Ubuntu with Python 3.10 and 3.12. The Python checks compile the application source. These checks do not validate Instagram authentication, network behavior, GUI rendering, or real media downloads.
 
 To contribute, create a feature branch and submit a pull request with a clear description of the change. Keep credentials, cookie files, local settings, downloaded media, and archive databases out of commits. Include reproducible steps and sanitized logs when submitting a bug report.
 
